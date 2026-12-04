@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   lint:
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +25,7 @@ jobs:
 
   regression:
     name: API + Chromium + a11y
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +43,7 @@ jobs:
 
   cross-browser:
     name: Smoke (${{ matrix.project }})
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -66,6 +69,7 @@ jobs:
 
   visual:
     name: Visual regression
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     # same image the baselines were generated in, so font rendering matches
     container: mcr.microsoft.com/playwright:v1.65.2-noble
@@ -91,6 +95,7 @@ jobs:
 
   report:
     name: Publish HTML report
+    timeout-minutes: 15
     if: ${{ !cancelled() }}
     needs: [regression, cross-browser, visual]
     runs-on: ubuntu-latest
