@@ -1,0 +1,9 @@
+[
+  { "title": "zero amount",              "amount": "0",        "code": "INVALID_AMOUNT",     "message": "Amount must be greater than zero." },
+  { "title": "negative amount",          "amount": "-10",      "code": "INVALID_AMOUNT",     "message": "Enter an amount like 25 or 25.50." },
+  { "title": "three decimal places",     "amount": "10.005",   "code": "INVALID_AMOUNT",     "message": "Enter an amount like 25 or 25.50." },
+  { "title": "letters",                  "amount": "ten",      "code": "INVALID_AMOUNT",     "message": "Enter an amount like 25 or 25.50." },
+  { "title": "empty",                    "amount": "",         "code": "INVALID_AMOUNT",     "message": "Enter an amount like 25 or 25.50." },
+  { "title": "more than balance",        "amount": "1500.01",  "code": "INSUFFICIENT_FUNDS", "message": "Not enough money in the From account." },
+  { "title": "scientific notation",      "amount": "1e3",      "code": "INVALID_AMOUNT",     "message": "Enter an amount like 25 or 25.50." }
+]
