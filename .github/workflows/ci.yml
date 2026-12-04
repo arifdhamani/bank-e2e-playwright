@@ -110,7 +110,7 @@ jobs:
           pattern: blob-*
           path: all-blob-reports
           merge-multiple: true
-      - run: npx playwright merge-reports --reporter html ./all-blob-reports
+      - run: npx playwright merge-reports --config merge.config.ts ./all-blob-reports
       - uses: actions/upload-artifact@v4
         with:
           name: html-report
