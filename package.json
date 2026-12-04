@@ -1,0 +1,48 @@
+{
+  "name": "bank-e2e-playwright",
+  "version": "1.2.0",
+  "description": "End-to-end test framework for a demo online banking app: Playwright + TypeScript, page objects, API, accessibility and visual tests, CI on GitHub Actions.",
+  "scripts": {
+    "start": "node app/server.js",
+    "test": "playwright test",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project=chromium",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:a11y": "playwright test --project=a11y",
+    "test:visual": "playwright test --project=visual",
+    "report": "playwright show-report",
+    "lint": "eslint . && tsc --noEmit"
+  },
+  "keywords": [
+    "playwright",
+    "typescript",
+    "e2e",
+    "test-automation",
+    "page-object-model",
+    "api-testing",
+    "accessibility",
+    "axe",
+    "visual-regression",
+    "qa"
+  ],
+  "author": "Arif Dhamani",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.22.3"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "1.65.2",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
