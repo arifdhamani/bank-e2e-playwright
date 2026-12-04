@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | Maple Ledger</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar"><span class="logo">Maple Ledger</span></header>
+  <main>
+    <div class="card login">
+      <h1>Sign in to online banking</h1>
+      <form id="login-form" novalidate>
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" data-testid="username" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" data-testid="password" required>
+        <p style="margin-top:18px"><button type="submit" data-testid="sign-in">Sign in</button></p>
+        <div id="login-error" class="alert error" role="alert" data-testid="login-error" hidden></div>
+      </form>
+      <p class="hint">Demo app for test automation. Try <code>priya.shah</code> / <code>Maple#2026</code></p>
+    </div>
+  </main>
+<script type="module">
+const form = document.getElementById('login-form');
+const errorBox = document.getElementById('login-error');
+const button = form.querySelector('button');
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  errorBox.hidden = true;
+  button.disabled = true;
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: form.username.value, password: form.password.value }),
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error.message);
+    location.href = '/dashboard';
+  } catch (err) {
+    errorBox.textContent = err.message;
+    errorBox.hidden = false;
+    form.password.value = '';
+    form.password.focus();
+  } finally {
+    button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Accounts | Maple Ledger</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="logo">Maple Ledger</span>
+    <span><span id="greeting" data-testid="greeting"></span> &nbsp; <button id="sign-out" data-testid="sign-out">Sign out</button></span>
+  </header>
+  <main>
+    <section class="card" aria-labelledby="accounts-heading">
+      <h1 id="accounts-heading">Your accounts</h1>
+      <div class="accounts" id="accounts" data-testid="accounts"></div>
+    </section>
+
+    <div class="layout">
+      <section class="card" aria-labelledby="activity-heading">
+        <h2 id="activity-heading">Recent activity <span class="hint" id="activity-account"></span></h2>
+        <table data-testid="transactions">
+          <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col" style="text-align:right">Amount</th></tr></thead>
+          <tbody id="tx-body"></tbody>
+        </table>
+      </section>
+
+      <section class="card" aria-labelledby="transfer-heading">
+        <h2 id="transfer-heading">Transfer between accounts</h2>
+        <form id="transfer-form" novalidate data-testid="transfer-form">
+          <div class="grid2">
+            <div><label for="from">From</label><select id="from" name="from" data-testid="transfer-from"></select></div>
+            <div><label for="to">To</label><select id="to" name="to" data-testid="transfer-to"></select></div>
+          </div>
+          <label for="amount">Amount (CAD)</label>
+          <input id="amount" name="amount" inputmode="decimal" placeholder="0.00" data-testid="transfer-amount" aria-describedby="limit-hint">
+          <p class="hint" id="limit-hint">Daily limit $3,000.00</p>
+          <label for="memo">Memo <span class="hint">(optional)</span></label>
+          <input id="memo" name="memo" maxlength="60" data-testid="transfer-memo">
+          <p style="margin-top:18px"><button type="submit" data-testid="transfer-submit">Transfer</button></p>
+          <div id="transfer-result" role="status" aria-live="polite" data-testid="transfer-result"></div>
+        </form>
+      </section>
+    </div>
+  </main>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const money = (cents) => (cents / 100).toLocaleString('en-CA', { style: 'currency', currency: 'CAD' });
+let accounts = [];
+let selected = null;
+
+async function api(path, options = {}) {
+  const res = await fetch(path, { headers: { 'content-type': 'application/json' }, ...options });
+  if (res.status === 401) { location.href = '/'; throw new Error('signed out'); }
+  const body = res.status === 204 ? null : await res.json();
+  if (!res.ok) throw new Error(body.error.message);
+  return body;
+}
+
+function renderAccounts() {
+  $('accounts').innerHTML = '';
+  for (const a of accounts) {
+    const btn = document.createElement('button');
+    btn.className = 'account';
+    btn.dataset.testid = `account-${a.id}`;
+    btn.setAttribute('aria-pressed', String(a.id === selected));
+    btn.innerHTML = `<div class="name">${a.nickname}</div><div class="id">${a.type} · ${a.id}</div>
+      <div class="balance" data-testid="balance-${a.id}">${money(a.balance)}</div>`;
+    btn.addEventListener('click', () => selectAccount(a.id));
+    $('accounts').append(btn);
+  }
+  const options = accounts.map((a) => `<option value="${a.id}">${a.nickname} (${money(a.balance)})</option>`).join('');
+  const [from, to] = [$('from').value, $('to').value];
+  $('from').innerHTML = options;
+  $('to').innerHTML = options;
+  $('from').value = from || accounts[0]?.id;
+  $('to').value = to || accounts[1]?.id || accounts[0]?.id;
+}
+
+async function selectAccount(id) {
+  selected = id;
+  renderAccounts();
+  const account = accounts.find((a) => a.id === id);
+  $('activity-account').textContent = `· ${account.nickname}`;
+  const txs = await api(`/api/accounts/${id}/transactions?limit=10`);
+  $('tx-body').innerHTML = txs.length
+    ? txs.map((t) => `<tr data-testid="tx-row"><td>${new Date(t.date).toLocaleDateString('en-CA')}</td><td>${t.description}</td>
+        <td class="amount ${t.amount > 0 ? 'credit' : ''}">${t.amount > 0 ? '+' : ''}${money(t.amount)}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="hint">No transactions yet.</td></tr>';
+}
+
+async function load() {
+  const me = await api('/api/me');
+  $('greeting').textContent = `Hi, ${me.name.split(' ')[0]}`;
+  accounts = await api('/api/accounts');
+  await selectAccount(selected ?? accounts[0].id);
+}
+
+$('transfer-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $('transfer-result');
+  const button = e.target.querySelector('button');
+  out.className = '';
+  out.textContent = '';
+  button.disabled = true;
+  try {
+    const result = await api('/api/transfers', {
+      method: 'POST',
+      body: JSON.stringify({ fromAccountId: $('from').value, toAccountId: $('to').value, amount: $('amount').value, memo: $('memo').value }),
+    });
+    out.className = 'alert success';
+    out.textContent = `Transfer of ${money(result.amount)} complete. Confirmation ${result.confirmation}`;
+    e.target.amount.value = '';
+    e.target.memo.value = '';
+    await load();
+  } catch (err) {
+    out.className = 'alert error';
+    out.setAttribute('role', 'alert');
+    out.textContent = err.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$('sign-out').addEventListener('click', async () => {
+  await api('/api/auth/logout', { method: 'POST' });
+  location.href = '/';
+});
+
+load();
+</script>
+</body>
+</html>
