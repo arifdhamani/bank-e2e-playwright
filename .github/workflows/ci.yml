@@ -1,0 +1,125 @@
+name: E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '30 6 * * 1-5' # weekday morning regression run
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+
+  regression:
+    name: API + Chromium + a11y
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=api --project=chromium --project=a11y --reporter=blob,github
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-regression
+          path: blob-report
+          retention-days: 7
+
+  cross-browser:
+    name: Smoke (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: firefox
+            browser: firefox
+          - project: mobile-safari
+            browser: webkit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test --project=${{ matrix.project }} --reporter=blob,github
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-${{ matrix.project }}
+          path: blob-report
+          retention-days: 7
+
+  visual:
+    name: Visual regression
+    runs-on: ubuntu-latest
+    # same image the baselines were generated in, so font rendering matches
+    container: mcr.microsoft.com/playwright:v1.65.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for baselines
+        id: baselines
+        run: |
+          if [ -d tests/visual/visual.spec.ts-snapshots ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else
+            echo "::notice::No visual baselines yet. Run the 'Update visual baselines' workflow."; fi
+      - run: npm ci
+        if: steps.baselines.outputs.present == 'true'
+      - run: npx playwright test --project=visual --reporter=blob,github
+        if: steps.baselines.outputs.present == 'true'
+        env:
+          HOME: /root
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.baselines.outputs.present == 'true' }}
+        with:
+          name: blob-visual
+          path: blob-report
+          retention-days: 7
+
+  report:
+    name: Publish HTML report
+    if: ${{ !cancelled() }}
+    needs: [regression, cross-browser, visual]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: blob-*
+          path: all-blob-reports
+          merge-multiple: true
+      - run: npx playwright merge-reports --reporter html ./all-blob-reports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: html-report
+          path: playwright-report
+          retention-days: 14
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: playwright-report
+      - id: deploy
+        if: github.ref == 'refs/heads/main'
+        uses: actions/deploy-pages@v4
